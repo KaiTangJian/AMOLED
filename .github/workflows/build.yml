@@ -1,0 +1,48 @@
+name: AMOLED Module Sanity
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  sanity:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate repository layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f AMOLED.hpp
+          test -f CMakeLists.txt
+          test -f README.md
+          test ! -f xrobot_main.hpp
+
+      - name: Validate manifest and docs
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q "MODULE MANIFEST V2" AMOLED.hpp
+          grep -q "required_hardware: amoled/AMOLED/lcd_qspi" AMOLED.hpp
+          grep -q '#include "AMOLED.hpp"' README.md
+          grep -q "git submodule add" README.md
+
+      - name: CMake smoke configure
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          cat > smoke/smoke.cpp <<'EOF'
+          void amoled_module_ci_smoke() {}
+          EOF
+          cat > smoke/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.16)
+          project(amoled_module_smoke CXX)
+          set(CMAKE_CXX_STANDARD 17)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          add_library(xr STATIC smoke.cpp)
+          include("${CMAKE_SOURCE_DIR}/../CMakeLists.txt")
+          EOF
+          cmake -S smoke -B smoke/build
